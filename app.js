@@ -50,15 +50,6 @@
     sidebarToggle.addEventListener("click", () => setSidebarCollapsed(!appShell.classList.contains("is-sidebar-collapsed")));
   }
 
-  function renderSaved() {
-    const target = document.querySelector("#savedList");
-    if (!target) return;
-    target.innerHTML = data.saved.map((item, index) => `
-      <article class="saved-item"><span class="saved-index">0${index + 1}</span><span class="saved-tone saved-tone--${item.tone}"></span><div><span class="saved-type">${item.type}</span><strong>${item.title}</strong><small>${item.meta}</small></div><button class="saved-open" type="button" data-jump="ranking">查看 ↗</button></article>
-    `).join("");
-    target.querySelectorAll("[data-jump]").forEach((item) => item.addEventListener("click", () => showView(item.dataset.jump)));
-  }
-
   function renderPath() {
     const target = document.querySelector("#pathMap");
     target.innerHTML = data.pathNodes.map((node, index) => `
@@ -250,7 +241,7 @@
   document.querySelector("#newQuestion").addEventListener("click", () => { showView("knowledge"); showToast("先写下你的问题，再生成一条新的学习路径。"); });
 
   loadManualExperiences();
-  renderSaved(); renderPath(); renderEvidence(); renderQuestionList(); renderRanking(); bindForms(); bindEvidenceModal(); showQuestionScreen("list");
+  renderPath(); renderEvidence(); renderQuestionList(); renderRanking(); bindForms(); bindEvidenceModal(); showQuestionScreen("list");
   const initialView = window.location.hash.slice(1);
   if (viewNames[initialView]) showView(initialView, false);
 })();

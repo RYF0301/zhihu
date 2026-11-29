@@ -1,0 +1,322 @@
+/* 仅在主页初始态 (#home[data-phase="idle"]) 激活单点透视画廊与新版中央舞台 */
+#home {
+  position: relative;
+}
+
+#home[data-phase="idle"] {
+  background: #ffffff;
+}
+
+.perspective-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#home:not([data-phase="idle"]) .perspective-backdrop,
+#home:not([data-phase="idle"]) .kanshan-trio,
+#home:not([data-phase="idle"]) .live-feedback {
+  display: none !important;
+}
+
+.perspective-backdrop .grid-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.perspective-backdrop .scene-3d {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  perspective: 900px;
+  perspective-origin: 50% 50%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.perspective-backdrop .tunnel-room {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+
+.perspective-backdrop .vanish-fog {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 44% 42% at 50% 50%,
+    rgba(255, 255, 255, 0.99) 0%,
+    rgba(255, 255, 255, 0.94) 50%,
+    rgba(255, 255, 255, 0.48) 76%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* 四壁透视卡片：严格限定 蓝 / 白 / 灰 / 黑 四色 */
+.post-tile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 15px 17px;
+  border-radius: 3px;
+  border: 1px solid rgba(17, 19, 23, 0.12);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+  transform-origin: 0 0;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+  contain: layout style;
+  pointer-events: auto;
+  cursor: pointer;
+  overflow: visible;
+}
+
+.post-tile::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.post-tile::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(23, 114, 246, 0.92);
+  box-shadow: 0 0 24px 4px rgba(23, 114, 246, 0.28), inset 0 0 14px rgba(23, 114, 246, 0.12);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+  transition: opacity 0.18s ease-out;
+}
+.post-tile.is-hovered::after { opacity: 1; }
+
+.post-tile.tone-white { background: #ffffff; color: #111317; border-color: rgba(17, 19, 23, 0.14); box-shadow: 0 8px 22px rgba(17, 19, 23, 0.04); }
+.post-tile.tone-gray  { background: #f1f3f6; color: #1c2026; border-color: rgba(17, 19, 23, 0.11); box-shadow: 0 8px 22px rgba(17, 19, 23, 0.04); }
+.post-tile.tone-blue  { background: #edf4ff; color: #0f2547; border-color: rgba(23, 114, 246, 0.24); box-shadow: 0 8px 24px rgba(23, 114, 246, 0.07); }
+.post-tile.tone-black { background: #15181e; color: #f4f6f9; border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16); }
+
+.post-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 600; }
+.post-tag { padding: 2px 8px; border-radius: 99px; background: rgba(23, 114, 246, 0.12); color: #1772f6; }
+.tone-gray .post-tag { background: rgba(17, 19, 23, 0.08); color: #343a42; }
+.tone-black .post-tag { background: rgba(255, 255, 255, 0.14); color: #ffffff; }
+.post-votes { opacity: 0.65; font-weight: 500; }
+.post-quote { margin: 0; font-size: 13px; line-height: 1.52; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.post-author { font-size: 11px; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 主页 idle 态前景穿透控制：四周留白不遮挡背景透视帖悬停，交互控件正常响应 */
+#home[data-phase="idle"] .discussion-layout {
+  position: relative;
+  z-index: 4;
+  pointer-events: none;
+}
+
+#home[data-phase="idle"] .conversation-column {
+  max-width: 900px;
+  justify-content: center;
+  align-items: center;
+}
+
+/* 上移后的中央标题组（留足高度避免右上方刘看山遮挡文字） */
+#home[data-phase="idle"] .welcome-screen {
+  margin-top: 0;
+  padding: 0 24px;
+  margin-bottom: 88px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.perspective-eyebrow {
+  display: block;
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #1772f6;
+}
+
+#home[data-phase="idle"] .welcome-screen h1 {
+  margin: 0;
+  font-size: clamp(28px, 3.3vw, 44px);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  color: #111317;
+}
+
+#home[data-phase="idle"] .welcome-screen p {
+  margin: 14px auto 0;
+  max-width: 640px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #646b75;
+}
+
+/* 放大加高加宽的中央对话框 + 右上方二维刘看山三兄弟 */
+#home[data-phase="idle"] .composer-area {
+  position: relative;
+  width: min(800px, 92%);
+  margin-bottom: 0;
+  padding: 0;
+  pointer-events: auto;
+}
+
+.kanshan-trio {
+  position: absolute;
+  right: 24px;
+  bottom: calc(100% - 8px);
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  z-index: 6;
+  pointer-events: auto;
+}
+
+.kanshan-unit {
+  position: relative;
+  width: 58px;
+  height: 80px;
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: kanshanIdle 3.6s ease-in-out infinite;
+}
+.kanshan-unit:nth-child(2) { animation-delay: 0.55s; }
+.kanshan-unit:nth-child(3) { animation-delay: 1.1s; }
+@keyframes kanshanIdle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+.kanshan-unit:hover {
+  animation-play-state: paused;
+  transform: translateY(-6px) scale(1.06);
+}
+.kanshan-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.kanshan-unit:nth-child(1) .kanshan-img { transform: scaleX(-1); }
+
+.kanshan-badge {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: #111317;
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s, transform 0.18s;
+}
+.kanshan-unit:hover .kanshan-badge { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+#home[data-phase="idle"] .discussion-composer {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 168px;
+  padding: 22px 24px 16px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1.5px solid rgba(17, 19, 23, 0.16);
+  border-radius: 22px;
+  box-shadow: 0 22px 56px rgba(17, 19, 23, 0.09);
+}
+#home[data-phase="idle"] .discussion-composer:focus-within {
+  border-color: #1772f6;
+  box-shadow: 0 24px 60px rgba(23, 114, 246, 0.15);
+}
+#home[data-phase="idle"] .discussion-composer textarea {
+  min-height: 80px;
+  font-size: 16px;
+  line-height: 1.62;
+  color: #111317;
+}
+#home[data-phase="idle"] .discussion-composer textarea::placeholder { color: #949ba5; }
+
+/* idle 态隐藏左下角多余提示语，发送按钮呈现黑底胶囊按钮；讨论态恢复紧凑追问样式 */
+#home[data-phase="idle"] #composerHint,
+#home[data-phase="idle"] .demo-footnote,
+#home[data-phase="idle"] .starter-questions > span {
+  display: none;
+}
+#home[data-phase="idle"] .composer-bottom {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+#home[data-phase="idle"] .send-question {
+  width: auto;
+  height: auto;
+  padding: 11px 22px;
+  border-radius: 12px;
+  background: #111317;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.18s, transform 0.15s;
+}
+#home[data-phase="idle"] .send-question:hover { background: #1772f6; transform: translateY(-1px); }
+#home:not([data-phase="idle"]) .send-question .idle-label { display: none; }
+#home[data-phase="idle"] .send-question .chat-arrow { display: none; }
+
+#home[data-phase="idle"] .starter-questions {
+  margin-top: 16px;
+  gap: 10px;
+}
+#home[data-phase="idle"] .starter-questions button {
+  border: 1px solid rgba(17, 19, 23, 0.11);
+  background: rgba(255, 255, 255, 0.9);
+  color: #646b75;
+  font-size: 12.5px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  transition: all 0.16s;
+}
+#home[data-phase="idle"] .starter-questions button:hover {
+  color: #1772f6;
+  border-color: rgba(23, 114, 246, 0.45);
+  background: #eef5ff;
+}
+
+.live-feedback {
+  min-height: 22px;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1772f6;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+.live-feedback.is-shown {
+  opacity: 1;
+}
+
+@media (max-height: 760px) {
+  #home[data-phase="idle"] .welcome-screen { margin-bottom: 68px; }
+  .kanshan-unit { width: 50px; height: 68px; }
+  #home[data-phase="idle"] .discussion-composer { min-height: 142px; padding: 16px 20px 12px; }
+  #home[data-phase="idle"] .discussion-composer textarea { min-height: 60px; }
+}
