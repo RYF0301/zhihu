@@ -8,10 +8,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="home.css" />
-    <link rel="stylesheet" href="perspective-home.css" />
-    <link rel="stylesheet" href="kanshan-stage.css" />
+    <link rel="stylesheet" href="styles.css?v=0306" />
+    <link rel="stylesheet" href="home.css?v=0306" />
+    <link rel="stylesheet" href="perspective-home.css?v=0306" />
+    <link rel="stylesheet" href="kanshan-stage.css?v=0306" />
+    <link rel="stylesheet" href="agent-console.css?v=0306" />
+    <link rel="stylesheet" href="chat-messages.css?v=0310" />
   </head>
   <body>
     <div class="app-shell app-shell--sidebar">
@@ -28,6 +30,11 @@
           <button class="nav-item" type="button" data-nav="ranking"><span class="nav-icon"><svg class="nav-svg nav-svg--ranking" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M721 531.1h156.9v372.3H721z" fill="currentColor" opacity=".22"></path><path d="M877.9 506.4h-157c-13.7 0-24.7 11.1-24.7 24.7v372.3c0 13.7 11.1 24.7 24.7 24.7h156.9c13.7 0 24.7-11.1 24.7-24.7V531.1c0.1-13.6-11-24.7-24.6-24.7z m-24.8 372.3H745.7V555.9h107.4v322.8z" fill="currentColor"></path><path d="M112 336.7h156.9v566.7H112z" fill="currentColor" opacity=".22"></path><path d="M268.9 312H112c-13.7 0-24.7 11.1-24.7 24.7v566.7c0 13.7 11.1 24.7 24.7 24.7h156.9c13.7 0 24.7-11.1 24.7-24.7V336.7c0-13.6-11-24.7-24.7-24.7z m-24.7 566.7H136.7V361.5h107.4v517.2z" fill="currentColor"></path><path d="M548.3 435.8v442.9H440.8V147.6h107.4v127.8h49.5V122.9c0-13.7-11.1-24.7-24.7-24.7H416.1c-13.7 0-24.7 11.1-24.7 24.7v780.6c0 13.7 11.1 24.7 24.7 24.7H573c13.7 0 24.7-11.1 24.7-24.7V435.8h-49.4z" fill="currentColor"></path><path d="M548.2 275.3a24.8 24.6 0 1 0 49.6 0 24.8 24.6 0 1 0-49.6 0Z" fill="currentColor"></path><path d="M548.2 435.7a24.8 24.6 0 1 0 49.6 0 24.8 24.6 0 1 0-49.6 0Z" fill="currentColor"></path></svg></span><span><strong>我的问题</strong><small>问题经验</small></span><b>04</b></button>
         </nav>
         <div class="sidebar-bottom">
+          <button class="agent-console-trigger" id="agentConsoleTrigger" type="button" aria-controls="agentConsoleDrawer" aria-expanded="false" title="打开多 Agent 协同与审核可视化后台">
+            <span class="ac-trigger-icon"><span>Ag</span><i class="ac-live-dot" id="acLiveDot"></i></span>
+            <span class="ac-trigger-body"><strong>多 Agent 后台</strong><small id="acTriggerSub">待命 · 权限与审核监控</small></span>
+            <span class="ac-trigger-badge" id="acTriggerBadge">0</span>
+          </button>
           <div class="sidebar-profile"><span class="profile-avatar">S</span><span><strong>我的学习台</strong><small>本地演示账号</small></span><span class="profile-more">···</span></div>
         </div>
       </aside>
@@ -113,6 +120,8 @@
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div class="modal-backdrop" id="evidenceModal" aria-hidden="true"><div class="evidence-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-header"><div><span class="section-index">MANUAL EVIDENCE</span><h2 id="modalTitle">添加一条经验</h2></div><button class="modal-close" id="closeEvidenceModal" type="button" aria-label="关闭">×</button></div><p class="modal-intro">把你认为值得讨论的观点补充进当前问题的经验池。</p><form id="evidenceForm"><div class="modal-field"><label for="manualContent">内容</label><textarea id="manualContent" rows="4" placeholder="例如：我建议先做一个小项目，再根据遇到的问题补齐基础。" required></textarea></div><div class="modal-form-row"><div class="modal-field"><label for="manualType">内容类型</label><select id="manualType"><option value="manual">个人经验</option><option value="comment">评论</option><option value="answer">回答</option></select></div><div class="modal-field"><label for="manualStance">观点方向</label><select id="manualStance"><option value="support">支持基础</option><option value="practice">支持实践</option><option value="parallel">基础与实践并行</option><option value="neutral">中立观察</option></select></div></div><div class="modal-field"><label for="manualSource">来源链接 <small>可选</small></label><input id="manualSource" type="url" placeholder="https://www.zhihu.com/..." /></div><div class="modal-footer"><button class="secondary-button" id="cancelEvidence" type="button">取消</button><button class="primary-button" type="submit">保存到当前问题 <span>→</span></button></div></form></div></div>
-    <script src="data/demo-data.js"></script><script src="data/agent-data.js"></script><script src="data/kanshan-mask.js"></script><script src="data/perspective-posts.js"></script><script src="app.js"></script><script src="agent-ranking.js"></script><script src="multi-agent-engine.js"></script><script src="kanshan-stage.js"></script><script src="home.js"></script><script src="perspective-tunnel.js"></script>
+    <div class="ac-scrim" id="agentConsoleScrim" hidden></div>
+    <aside class="ac-drawer" id="agentConsoleDrawer" role="dialog" aria-modal="false" aria-labelledby="acDrawerTitle" hidden></aside>
+    <script src="data/demo-data.js?v=0306"></script><script src="data/agent-data.js?v=0306"></script><script src="data/kanshan-mask.js?v=0306"></script><script src="data/perspective-posts.js?v=0306"></script><script src="app.js?v=0306"></script><script src="agent-ranking.js?v=0306"></script><script src="multi-agent-engine.js?v=0306"></script><script src="kanshan-stage.js?v=0306"></script><script src="answer-card.js?v=0310"></script><script src="home.js?v=0310"></script><script src="agent-console.js?v=0306"></script><script src="perspective-tunnel.js?v=0306"></script>
   </body>
 </html>

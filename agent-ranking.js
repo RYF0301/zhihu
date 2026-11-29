@@ -16,7 +16,8 @@ window.createAgentRanking = (panel, escape) => {
     const rect = anchor.getBoundingClientRect();
     const width = Math.min(480, parent.width - 40);
     const left = Math.max(20, Math.min(rect.left - parent.left, parent.width - width - 20));
-    const top = rect.bottom - parent.top + 12;
+    const stage = anchor.closest('.is-stage-expanded');
+    const top = (stage ? stage.getBoundingClientRect().bottom : rect.bottom) - parent.top + 12;
     panel.style.width = `${width}px`;
     panel.style.left = `${left}px`;
     panel.style.top = `${top}px`;
@@ -40,6 +41,14 @@ window.createAgentRanking = (panel, escape) => {
     active = role.id;
     const rows = [...sources].sort((a, b) => (b.likes || 0) - (a.likes || 0));
     panel.innerHTML = `<header class="ranking-popover-header"><div><span>AGENT REFERENCES</span><h2 id="agentRankingTitle">${escape(role.name)}的参考榜单</h2></div><button type="button" data-close-ranking aria-label="收起参考榜单">×</button></header><p class="ranking-role-reason">${escape(role.reason)}</p><div class="ranking-order">${rows.length} 条经验 · 按演示赞同数排序</div><div class="ranking-popover-list">${rows.map((source, index) => `<article class="agent-reference"><span class="reference-rank">${String(index + 1).padStart(2, '0')}</span><div><h3>${escape(source.title)}</h3><p>${escape(source.content)}</p><footer><span>${escape(source.author)}</span><span>${escape(source.likes || 0)} 赞同 · 演示</span></footer></div></article>`).join('')}</div>`;
+    const stance = document.createElement('section');
+    stance.className = 'ranking-role-stance';
+    const label = document.createElement('span');
+    label.textContent = '主张观点';
+    const claim = document.createElement('p');
+    claim.textContent = role.current_recommendation || role.reason || '该角色暂未形成明确主张';
+    stance.append(label, claim);
+    panel.querySelector('.ranking-popover-header').after(stance);
     panel.hidden = false;
     sync();
     position();

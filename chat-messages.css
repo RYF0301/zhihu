@@ -1,0 +1,33 @@
+/* Conversation bubbles and the host's answer card. */
+.chat-message { --bubble: #eaf4ff; --bubble-ink: #315e83; }
+.chat-message[data-speaker="practice"], .chat-message[data-speaker="degree"] { --bubble: #fff0e5; --bubble-ink: #865b3c; }
+.chat-message[data-speaker="parallel"] { --bubble: #f0ebfa; --bubble-ink: #67538a; }
+.chat-message.is-host { --bubble: #edf0f3; --bubble-ink: #596675; }
+.chat-message .message-content { min-width: 0; max-width: calc(100% - 44px); }
+.message-bubble-row { display: flex; align-items: flex-end; gap: 9px; min-width: 0; }
+.chat-message .message-body { min-width: 0; padding: 11px 15px; background: var(--bubble); color: var(--bubble-ink); border-radius: 3px 13px 13px 13px; font-size: 14px; line-height: 1.85; }
+.chat-message.is-host .message-body { background: var(--bubble); color: var(--bubble-ink); font-size: 14px; }
+.message-bubble-row .citation-button { flex: 0 0 auto; margin: 0 0 4px; padding: 4px 0; border: 0; background: transparent; color: #8296ab; font-size: 10px; white-space: nowrap; }
+.message-bubble-row .citation-button:hover { color: #1689eb; }
+.chat-message.is-user { flex-direction: row-reverse; justify-content: flex-start; }
+.chat-message.is-user .message-name { justify-content: flex-end; }
+.user-message-avatar { color: #5a7fa2; background: #e6f0fa; }
+.chat-message.is-user .message-body { border-radius: 13px 3px 13px 13px; }
+.chat-message[data-typing="true"] .message-body::after { content: ''; display: inline-block; width: 2px; height: 13px; background: currentColor; margin-left: 3px; vertical-align: -1px; opacity: .5; }
+.discussion-composer.is-answering { padding: 0 16px 10px; border-color: #cbddec; }
+.answer-card { padding-top: 16px; }
+.answer-step { color: #8798aa; font-size: 10px; letter-spacing: .04em; }
+.answer-card h2 { margin: 8px 0 12px; color: #3e5268; font-size: 14px; line-height: 1.6; font-weight: 600; }
+.answer-options { display: grid; gap: 6px; max-height: min(220px, 26vh); overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.answer-option { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 1px solid #e3eaf1; border-radius: 7px; background: #fff; color: #5c7085; font-size: 12px; line-height: 1.5; text-align: left; }
+.answer-option:hover { background: #f7faff; border-color: #bfd9ed; }
+.answer-option-number { flex-shrink: 0; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 5px; border: 1px solid #dfe7ee; font-size: 10px; color: #8b9bad; }
+.answer-option[aria-checked="true"] { background: #edf6ff; border-color: #8fc5f1; color: #2277b9; }
+.answer-option[aria-checked="true"] .answer-option-number { background: #1689eb; border-color: #1689eb; color: white; }
+.answer-custom-hint { margin: 12px 0 9px; padding-top: 11px; border-top: 1px solid #edf1f5; font-size: 10px; color: #96a2af; }
+.discussion-composer.is-answering textarea { min-height: 37px; max-height: 72px; font-size: 12px; }
+.discussion-composer.is-answering .composer-bottom { margin-top: 0; }
+.discussion-composer.is-answering #mentionRole { display: none; }
+.discussion-composer.is-answering .send-question { width: auto; padding: 0 13px; font-size: 12px; }
+.discussion-composer.is-answering .send-question > span { display: none; }
+.discussion-composer.is-answering .send-question::before { content: '发送回答'; }

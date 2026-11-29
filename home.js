@@ -11,6 +11,7 @@
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const escape = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, reducedMotion ? 0 : ms));
+  const answerCard = window.createAnswerCard($('#discussionForm'), input);
   let engine = window.zhituEngine.createRuntime();
   window.zhituActiveRuntime = () => engine;
   const kanshanStage = window.createKanshanStage($('#roleStrip'));
@@ -61,21 +62,49 @@
   $('#jumpLatest').addEventListener('click', () => scrollToLatest(true));
   function addMessage(who, text = '') {
     const node = document.createElement('article');
+    node.dataset.speaker = who;
     node.className = `chat-message ${who === 'user' ? 'is-user' : who === 'host' ? 'is-host' : 'is-role'}`;
     const role = roles.find((item) => item.id === who);
     const avatarHtml = who === 'user'
-      ? ''
+      ? '<span class="message-avatar user-message-avatar" aria-label="我">我</span>'
       : role
         ? `<span class="message-avatar message-avatar--kanshan" data-tone="${role.id}"><img src="assets/kanshan-2d.png" alt="${escape(role.name)}" /></span>`
         : `<span class="message-avatar" data-tone="host">知</span>`;
-    node.innerHTML = `${avatarHtml}<div class="message-content">${who !== 'user' ? `<div class="message-name">${role?.name || '主持人'}<small>${role ? `经验角色 · ${escape(role.current_recommendation || '本阵营代表')}` : '知途辩场 · 主持调度'}</small></div>` : ''}<div class="message-body"></div></div>`;
+    node.innerHTML = `${avatarHtml}<div class="message-content"><div class="message-name">${escape(who === 'user' ? '我' : role?.name || '主持人')}</div><div class="message-bubble-row"><div class="message-body"></div></div></div>`;
     node.querySelector('.message-body').textContent = text;
     messages.append(node);
     scrollToLatest();
     return node;
   }
-  function renderRoles(active = '') {
-    $('#roleStrip').innerHTML = roles.map((role) => `<button type="button" class="role-chip ${active === role.id ? 'is-speaking' : ''}" data-role="${role.id}" aria-controls="agentRanking" aria-expanded="${ranking.active === role.id}" aria-label="查看${role.name}参考榜单"><span class="role-avatar role-avatar--kanshan" data-tone="${role.id}"><img src="assets/kanshan-2d.png" alt="${escape(role.name)}" /></span><span><strong>${role.name}</strong><span class="role-description">${escape(role.reason)}</span><small>${active === role.id ? '正在发言 ···' : `当前建议：${escape(role.current_recommendation)} · ${sources.filter((source) => source.stance === role.id).length} 条经验 ⌄`}</small></span></button>`).join('');
+  async function typeMessage(node, text, token, delay) {
+    const body = node.querySelector('.message-body');
+    node.dataset.typing = 'true';
+    const characters = [...text];
+    for (let i = 0; i < characters.length; i += 2) {
+      if (token !== generation) throw new Error('Cancelled message');
+      body.textContent += characters.slice(i, i + 2).join('');
+      scrollToLatest();
+      await pause(delay);
+    }
+    if (token !== generation) throw new Error('Cancelled message');
+    node.dataset.typing = 'false';
+    return node;
+  }
+  function typeHost(text, token = generation) {
+    if (token !== generation) return Promise.reject(new Error('Cancelled message'));
+    return typeMessage(addMessage('host'), text, token, engine.state.config.typingSpeedMs || 38);
+  }
+  function renderRoles(active = '', thinking = '') {
+    $('#roleStrip').innerHTML = roles.map((role) => {
+      const isSpeaking = active === role.id;
+      const isThinking = !isSpeaking && thinking === role.id;
+      const statusText = isSpeaking
+        ? '正在发言 ···'
+        : isThinking
+          ? '思考ing · 后台审核准备中'
+          : `当前建议：${escape(role.current_recommendation)} · ${sources.filter((source) => source.stance === role.id).length} 条经验 ⌄`;
+      return `<button type="button" class="role-chip ${isSpeaking ? 'is-speaking' : ''} ${isThinking ? 'is-thinking' : ''}" data-role="${role.id}" aria-controls="agentRanking" aria-expanded="${ranking.active === role.id}" aria-label="查看${role.name}参考榜单"><span class="role-avatar role-avatar--kanshan" data-tone="${role.id}"><img src="assets/kanshan-2d.png" alt="${escape(role.name)}" />${isThinking ? '<i class="thinking-badge" aria-hidden="true">思考ing</i>' : ''}</span><span><strong>${role.name}</strong><span class="role-description">${escape(role.reason)}</span><small>${statusText}</small></span></button>`;
+    }).join('');
     $('#mentionOptions').innerHTML = roles.map((role) => `<button type="button" data-mention="${role.id}">@${role.name}</button>`).join('');
   }
   function updateFollowUI() {
@@ -107,9 +136,10 @@
   }
   function sourceCard(source) {
     const role = roles.find((item) => item.id === source.stance);
+    const injected = engine.state.userProvidedSources?.some((item) => item.id === source.id);
     // Demo records link only to the Zhihu homepage; never present that as an original post.
     const originalUrl = /^https:\/\/([\w-]+\.)?zhihu\.com\/(question\/\d+\/answer\/\d+|p\/\d+)([/?#]|$)/.test(source.sourceUrl || '') ? source.sourceUrl : null;
-    return `<article class="source-card" data-source="${escape(source.id)}"><span class="source-kind">参考 ${sources.indexOf(source) + 1} / 原文片段</span><h3>${escape(source.title)}</h3><div class="source-author">${escape(source.author)}<br />${escape(source.sourceLabel)} · 演示数据</div><blockquote><mark>${escape(source.content)}</mark></blockquote><details class="source-context"><summary>查看上下文与提取信息</summary><p>当事人背景：${escape(source.background || '原文未详述')}<br />结果与代价：${escape(source.outcome || '原文未详述')}<br />注：当前为检索原文片段（snippet），不补写未记录的作者经历。</p></details><div class="source-reason"><strong>为什么引用 · 与原文分开保存</strong><p>${escape(source.whyCited || role?.reason || '用于核对当前讨论中的观点。')}</p></div><div class="source-card-footer">${originalUrl ? `<a href="${escape(originalUrl)}" target="_blank" rel="noopener noreferrer">查看原帖 ↗</a>` : '<span>未提供可核对的原帖链接</span>'}<button type="button" class="save-source" data-save="${escape(source.id)}" aria-pressed="${saved.has(source.id)}">${saved.has(source.id) ? '★ 已收藏' : '☆ 收藏'}</button></div></article>`;
+    return `<article class="source-card" data-source="${escape(source.id)}"><span class="source-kind">参考 ${sources.indexOf(source) + 1} / 原文片段</span><h3>${escape(source.title)}</h3><div class="source-author">${escape(source.author)}<br />${escape(source.sourceLabel)} · 演示数据</div><blockquote><mark>${escape(source.content)}</mark></blockquote><details class="source-context"><summary>查看上下文与提取信息</summary><p>当事人背景：${escape(source.background || '原文未详述')}<br />结果与代价：${escape(source.outcome || '原文未详述')}<br />注：当前为检索原文片段（snippet），不补写未记录的作者经历。</p></details><div class="source-reason"><strong>为什么引用 · 与原文分开保存</strong><p>${escape(source.whyCited || role?.reason || '用于核对当前讨论中的观点。')}</p></div><div class="source-card-footer">${originalUrl ? `<a href="${escape(originalUrl)}" target="_blank" rel="noopener noreferrer">查看原帖 ↗</a>` : '<span>未提供可核对的原帖链接</span>'}<div class="source-card-actions">${roles.length ? `<button type="button" class="inject-source" data-inject-source="${escape(source.id)}" ${injected ? 'disabled' : ''}>${injected ? '✓ 已纳入讨论' : '结合这条继续讨论'}</button>` : ''}<button type="button" class="save-source" data-save="${escape(source.id)}" aria-pressed="${saved.has(source.id)}">${saved.has(source.id) ? '★ 已收藏' : '☆ 收藏'}</button></div></div></article>`;
   }
   function renderSource(profile = null) {
     $('#savedSourceCount').textContent = saved.size;
@@ -135,9 +165,15 @@
     if (latestSource) showSource(latestSource.id, false);
     updateFollowUI();
   }
-  async function publish(role, text, source, token) {
-    // This is display validation of prewritten demo text, not backend content review.
-    if ([...text].length > 40 || !source?.content) throw new Error('演示发言或引用资料不完整。');
+  async function publish(role, messageObj, token) {
+    const bubbles = Array.isArray(messageObj.bubbles) && messageObj.bubbles.length ? messageObj.bubbles : [messageObj.text];
+    const source = messageObj.source;
+    const totalLen = bubbles.reduce((sum, item) => sum + [...item].length, 0);
+    const maxBubble = engine.state.config.maxBubbleChars || 40;
+    const maxTurn = engine.state.config.maxTurnChars || 80;
+    if (bubbles.some((b) => [...b].length > maxBubble) || totalLen > maxTurn || bubbles.length > 3 || !source?.content) {
+      throw new Error('演示发言或引用资料不完整。');
+    }
     if (token !== generation) return;
     latestSource = source;
     cited.add(source.id);
@@ -152,54 +188,131 @@
       if (token !== generation) return;
     }
     renderRoles(role.id);
-    const node = addMessage(role.id);
-    const body = node.querySelector('.message-body');
-    const characters = [...text];
-    for (let i = 0; i < characters.length; i += 2) {
+    const stepDelay = (engine.state.config.typingSpeedMs || 38) * 2;
+    const multiGap = engine.state.config.multiBubbleGapMs || 240;
+    for (let bIdx = 0; bIdx < bubbles.length; bIdx++) {
       if (token !== generation) return;
-      body.textContent += characters.slice(i, i + 2).join('');
-      scrollToLatest();
-      await pause(40);
+      if (bIdx > 0) await pause(multiGap);
+      if (token !== generation) return;
+      const node = addMessage(role.id);
+      const citation = document.createElement('button');
+      citation.type = 'button';
+      citation.className = 'citation-button';
+      citation.dataset.citation = source.id;
+      citation.textContent = `经验引用 ↗`;
+      citation.setAttribute('aria-label', `查看经验 ${sources.indexOf(source) + 1} 的引用原文`);
+      node.querySelector('.message-bubble-row').append(citation);
+      await typeMessage(node, bubbles[bIdx], token, stepDelay);
     }
-    const citation = document.createElement('button');
-    citation.type = 'button';
-    citation.className = 'citation-button';
-    citation.dataset.citation = source.id;
-    citation.textContent = `↗ 经验 ${sources.indexOf(source) + 1} · 查看引用`;
-    node.querySelector('.message-content').append(citation);
     renderRoles();
     scrollToLatest();
   }
   async function takeTurns(participants, token, mode = 'r1', extraText = '') {
     let emitted = 0;
+    let lastTurnEndAt = 0;
     for (let i = 0; i < participants.length; i++) {
       if (token !== generation) return;
       const role = participants[i];
+      // 04: 后台生成与审核期间显示“思考ing”（放在角色头像/位置，不作为聊天消息）
+      renderRoles('', role.id);
       const result = engine.runRoleTurn(role, mode, extraText);
-      if (result.status !== 'published') continue;
-      if (emitted > 0) await pause(1100);
+      if (result.status !== 'published') {
+        renderRoles();
+        continue;
+      }
+      const simulatedPrepMs = result.message.prepMs || 280;
+      await pause(simulatedPrepMs);
       if (token !== generation) return;
-      await publish(role, result.message.text, result.message.source, token);
+      // 内容已通过审核就绪，立即撤下“思考ing”，剩余阅读空隙不伪装成思考
+      renderRoles();
+      if (emitted > 0 && lastTurnEndAt > 0) {
+        const targetGap = engine.state.config.readingGapMs ?? 1100;
+        const elapsed = performance.now() - lastTurnEndAt;
+        const remainGap = Math.max(0, targetGap - elapsed);
+        if (remainGap > 0) await pause(remainGap);
+        if (token !== generation) return;
+      }
+      await publish(role, result.message, token);
+      lastTurnEndAt = performance.now();
       emitted += 1;
     }
   }
-  function askGoal() {
+  // 02 §5：先让所有阵营角色各自独立形成最终判断并通过审核，再依次展示彼此意见（防顺着前一位附和）
+  async function presentAllFinalReviews(token, extraText = '') {
+    const batch = engine.prepareAllFinalReviews(extraText);
+    let emitted = 0;
+    let lastTurnEndAt = 0;
+    for (let i = 0; i < batch.length; i++) {
+      if (token !== generation) return;
+      const { role, result } = batch[i];
+      renderRoles('', role.id);
+      if (result.status !== 'published') {
+        renderRoles();
+        continue;
+      }
+      await pause(result.message.prepMs || 240);
+      if (token !== generation) return;
+      renderRoles();
+      if (emitted > 0 && lastTurnEndAt > 0) {
+        const targetGap = engine.state.config.readingGapMs ?? 1100;
+        const remainGap = Math.max(0, targetGap - (performance.now() - lastTurnEndAt));
+        if (remainGap > 0) await pause(remainGap);
+        if (token !== generation) return;
+      }
+      await publish(role, result.message, token);
+      lastTurnEndAt = performance.now();
+      emitted += 1;
+    }
+  }
+  async function launchFirstRound(token, announce = true) {
+    if (announce) {
+      await typeHost('已记录你的基本情况，请智囊团开始讨论。', token);
+      await pause(360);
+      if (token !== generation) return;
+    }
+    setPhase('discussing', '第 1 轮 · 提出依据');
+    await takeTurns(roles, token, 'r1');
+    if (token !== generation) return;
+    const clash = engine.getClashPlan();
+    if (clash && clash.participants.length >= 2) {
+      await pause(420);
+      if (token !== generation) return;
+      setPhase('discussing', '第 2 轮 · 直接交锋');
+      await typeHost(clash.hostIntro, token);
+      await pause(320);
+      if (token !== generation) return;
+      await takeTurns(clash.participants, token, 'r2');
+    }
+    if (token === generation) await askGoal(token);
+  }
+  async function askIntakeOrLaunch(token) {
+    const intake = engine.getNextIntakePrompt();
+    if (!intake) {
+      await launchFirstRound(token, true);
+      return;
+    }
+    setPhase('intake', `了解基本情况 (${intake.step}/${intake.maxSteps})`);
+    await typeHost(intake.text, token);
+    answerCard.show(intake.text, intake.choices, 'intake', `了解基本情况 ${intake.step} / ${intake.maxSteps}`);
+    scrollToLatest();
+  }
+  async function askGoal(token) {
     const prompt = engine.getHostGapPrompt();
     if (!prompt) { conclude(); return; }
-    setPhase('waiting', '等待你补充');
-    const node = addMessage('host', prompt.text);
-    const choices = document.createElement('div');
-    choices.className = 'host-choices';
-    choices.innerHTML = prompt.choices.map((value) => `<button type="button" data-goal="${escape(value)}">${escape(value)}</button>`).join('');
-    node.querySelector('.message-content').append(choices);
+    setPhase('waiting', '补充客观情况');
+    await typeHost(prompt.text, token);
+    answerCard.show(prompt.text, prompt.choices, 'goal', '补充一个关键条件');
     scrollToLatest();
   }
   function conclude() {
     setPhase('complete', '讨论结束，可继续追问');
     const summary = engine.buildConclusion();
+    const verdictsHtml = Array.isArray(summary.campVerdicts) && summary.campVerdicts.length
+      ? `<div class="conclusion-verdicts"><strong>各方基于本阵营经验的最终核对：</strong><ul>${summary.campVerdicts.map((v) => `<li><b>${escape(v.roleName)}（${escape(v.contextVersion)}${v.verified ? ' 已复核' : ' 缺失'}）：</b>${escape(v.rec)}；<em>保留条件：${escape(v.reservation)}</em></li>`).join('')}</ul></div>`
+      : '';
     const card = document.createElement('article');
     card.className = 'conclusion-card';
-    card.innerHTML = `<span>${escape(summary.badge)}</span><h3>${escape(summary.title)}</h3><p>${escape(summary.summary)}</p><p><strong>条件与分歧：</strong>${escape(summary.conditions)}</p><p>可以点击历史引用核对，也可以 @ 单个角色继续追问。</p>`;
+    card.innerHTML = `<span>${escape(summary.badge)}</span><h3>${escape(summary.title)}</h3><p>${escape(summary.summary)}</p>${verdictsHtml}<p><strong>适用条件与分歧：</strong>${escape(summary.conditions)}</p><p>可以点击历史引用核对，也可以 @ 单个角色继续追问。</p>`;
     messages.append(card);
     scrollToLatest();
   }
@@ -226,66 +339,82 @@
       renderFinalStrip: () => renderRoles(),
       pause,
       reducedMotion,
-      isCancelled: () => token !== generation
+      isCancelled: () => token !== generation,
+      onAwaitingStart: () => setPhase('awaiting-start', '智囊团已就位 · 待开启'),
+      onStartConfirmed: () => ranking.close(true)
     });
     if (token !== generation) return;
-    prep.innerHTML = `<strong>这次形成 ${roles.length} 个建议阵营：${roles.map((role) => role.name).join('、')}</strong><p>已从 ${council.posts.length} 篇经验材料提取建议并完成排榜，角色就位参与第 1 轮举证。</p>`;
+    prep.innerHTML = `<strong>这次形成 ${roles.length} 个建议阵营：${roles.map((role) => role.name).join('、')}</strong><p>已从 ${council.posts.length} 篇经验材料提取建议并完成排榜，智囊团就位，待主持人了解基本前提后开辩。</p>`;
     $('#roleStrip').hidden = false;
     $('#mentionRole').hidden = false;
     setPhase('ready', '角色已就绪');
-    await pause(450);
+    await pause(350);
     if (token !== generation) return;
-    setPhase('discussing', '第 1 轮 · 提出依据');
-    await takeTurns(roles, token, 'r1');
-    if (token === generation) askGoal();
+    await askIntakeOrLaunch(token);
   }
   async function continueDiscussion(text, token, everyone = false) {
-    document.querySelectorAll('[data-goal], [data-reevaluate]').forEach((button) => { button.disabled = true; });
+    document.querySelectorAll('[data-intake], [data-goal], [data-reevaluate]').forEach((button) => { button.disabled = true; });
+    if (phase === 'intake') {
+      const res = engine.applyIntakeAnswer(text);
+      renderRoles();
+      if (!res.readyToStart) {
+        await askIntakeOrLaunch(token);
+      } else {
+        await launchFirstRound(token, true);
+      }
+      return;
+    }
     if (phase === 'waiting') {
       goal = text;
       engine.applyUserSupplement(text, false);
       renderRoles();
-      addMessage('host', ['跳过', '不确定'].includes(text) ? '保留该条件未知，不默认同意假设，请相关角色按现有依据复核。' : '已更新你的条件。下面请受影响角色根据新条件复核建议。');
-      setPhase('discussing', '条件复核中');
-      await takeTurns(engine.selectReviewParticipants(goal), token, 'review', goal);
+      await typeHost(['跳过', '不确定'].includes(text) ? '保留该客观情况未知，不默认套用假设。下面请各阵营角色各自独立提交当前判断与保留条件。' : '已结合你的客观情况更新底稿。下面请全体阵营角色各自基于本阵营经验独立复核并提交最终判断。');
+      setPhase('discussing', '第 3 轮 · 全员独立复核');
+      await presentAllFinalReviews(token, goal);
       if (token === generation) conclude();
       return;
     }
     const mentioned = roles.filter((role) => text.includes(`@${role.name}`));
     if (!everyone && /[@＠]/.test(text) && mentioned.length !== 1) {
-      addMessage('host', '请从「@ 追问角色」选择一个角色，或点击「让全体重新评估」。');
+      await typeHost('请从「@ 追问角色」选择一个角色，或点击「让全体重新评估」。');
       return;
     }
-    setPhase('discussing', everyone ? '全体重新评估' : '单角色追问');
+    setPhase('discussing', everyone ? '全体独立重新评估' : '单角色追问');
     if (everyone) {
       engine.applyUserSupplement(goal || text, true);
       renderRoles();
-    } else if (!mentioned.length) {
+      await typeHost('按最新条件版本，请全体阵营角色先各自独立形成最终判断并通过审核，再依次展示。');
+      await presentAllFinalReviews(token, goal || text);
+      if (token === generation) conclude();
+      return;
+    }
+    if (!mentioned.length) {
       goal = text;
       engine.applyUserSupplement(text, false);
       renderRoles();
+      await typeHost('已记录补充的客观信息。下面请全体阵营角色基于更新后的条件各自独立复核。');
+      await presentAllFinalReviews(token, text);
+      if (token === generation) conclude();
+      return;
     }
-    const participants = everyone ? roles : mentioned.length ? mentioned : engine.selectReviewParticipants(text);
-    addMessage('host', everyone ? '保留最新条件版本，请各阵营角色独立复核当前建议与边界。' : mentioned.length ? `已转交 @${mentioned[0].name} 结合本阵营经验单独回应。` : '已记录补充条件，先请直接相关的阵营角色回应。');
-    await takeTurns(participants, token, mentioned.length && !everyone ? 'followup' : 'review', text);
+    await typeHost(`已转交 @${mentioned[0].name} 结合本阵营经验单独回应。`);
+    await takeTurns(mentioned, token, 'followup', text);
     if (token !== generation) return;
-    if (everyone) conclude();
-    else {
-      setPhase('complete', '讨论结束，可继续追问');
-      const node = addMessage('host', mentioned.length ? '这是单个角色的经验解释，不自动覆盖此前共同结论。若涉及新条件可让全体复核。' : '补充已记录。可点击下方入口让全体角色重新评估并更新结论卡。');
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'reevaluate-button';
-      button.dataset.reevaluate = 'true';
-      button.textContent = '让全体重新评估';
-      node.querySelector('.message-content').append(button);
-      scrollToLatest();
-    }
+    setPhase('complete', '讨论结束，可继续追问');
+    const node = await typeHost('这是单个角色的经验解释，不自动覆盖此前共同结论。若涉及新条件可让全体复核。');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'reevaluate-button';
+    button.dataset.reevaluate = 'true';
+    button.textContent = '让全体重新评估';
+    node.querySelector('.message-content').append(button);
+    scrollToLatest();
   }
   async function submit(text, everyone = false) {
     if (busy || !text.trim()) return;
     text = text.trim();
     const token = generation;
+    answerCard.clear();
     input.value = '';
     $('#welcomeScreen').hidden = true;
     $('#starterQuestions').hidden = true;
@@ -300,17 +429,21 @@
       else await continueDiscussion(text, token, everyone);
     } catch (error) {
       if (token === generation) {
-        addMessage('host', '本轮展示未完成。可以重新发送，或开始新讨论。');
+        await typeHost('本轮展示未完成。可以重新发送，或开始新讨论。', token).catch(() => {});
+        if (token !== generation) return;
         setPhase('error', '本轮未完成');
         console.error(error);
       }
     } finally { if (token === generation) setBusy(false); }
   }
   function reset() {
+    answerCard.clear();
     kanshanStage.cancel();
     ranking.close(true);
     generation++;
-    engine = window.zhituEngine.createRuntime();
+    const prevConfig = engine?.state?.config || {};
+    engine = window.zhituEngine.createRuntime(prevConfig);
+    window.dispatchEvent(new CustomEvent('zhitu:runtime-reset'));
     roles = []; sources = []; currentSource = null; latestSource = null;
     goal = ''; question = ''; pending = 0; panelIntroduced = false; following = true; manuallyClosed = false; bottomLocked = true; sourceTab = 'current';
     cited.clear();
@@ -327,9 +460,9 @@
     updateFollowUI();
     input.focus();
   }
-  $('#discussionForm').addEventListener('submit', (event) => { event.preventDefault(); submit(input.value); });
+  $('#discussionForm').addEventListener('submit', (event) => { event.preventDefault(); submit(answerCard.value()); });
   input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); submit(input.value); }
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); submit(answerCard.value()); }
   });
   $('#newDiscussion').addEventListener('click', reset);
   $('#showSources').addEventListener('click', () => { openBoard(); if (!currentSource && latestSource) currentSource = latestSource; renderSource(); });
@@ -346,7 +479,6 @@
     const button = event.target.closest('button');
     if (!button) return;
     if (button.dataset.demoQuestion) { input.value = button.dataset.demoQuestion; input.focus(); }
-    if (button.dataset.goal) submit(button.dataset.goal);
     if (button.dataset.citation) showSource(button.dataset.citation);
     if (button.dataset.reevaluate) submit('让全体重新评估', true);
     if (button.dataset.role) {
@@ -361,6 +493,13 @@
       input.focus();
     }
     if (button.dataset.sourceTab) { sourceTab = button.dataset.sourceTab; if (sourceTab === 'saved') pin(); renderSource(); }
+    if (button.dataset.injectSource) {
+      const src = sources.find((item) => item.id === button.dataset.injectSource);
+      if (src && engine.injectUserSource(src)) {
+        renderSource();
+        if (!busy) submit(`请结合「${src.title}」这条经验继续讨论`);
+      }
+    }
     if (button.dataset.save) {
       const id = button.dataset.save;
       saved.has(id) ? saved.delete(id) : saved.add(id);
